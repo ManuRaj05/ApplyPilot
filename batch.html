@@ -1,0 +1,172 @@
+<!doctype html><html lang="en"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Batch autofill · ApplyPilot</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f8;color:#18323a;font:15px/1.5 "Segoe UI",sans-serif}header{background:#102d32;color:white}header div,main{max-width:920px;padding:18px 5%;margin:auto}header div,.row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}strong{font-size:20px}header span,header a{color:#85eecf}header a,.right{margin-left:auto}h1{margin:15px 0 2px;letter-spacing:-1px}p{color:#4e6670;margin:4px 0 15px}section,article{background:white;border:1px solid #d8e3e5;border-radius:14px;padding:20px;margin:16px 0}small{color:#516572;display:block}button,.btn,select,input{font:inherit;border:1px solid #b6cacc;border-radius:8px;padding:10px 13px;color:inherit;background:white;max-width:100%}button,.btn{font-weight:600;cursor:pointer}button:disabled{opacity:.46;cursor:default}#approve{background:#086e5f;color:white;border:0}input[type=checkbox]{accent-color:#06745f;width:18px;height:18px}label{font-weight:600;cursor:pointer}#choices label{display:flex;align-items:center;gap:10px;margin-bottom:16px}#fileName{overflow-wrap:anywhere;flex:1;min-width:120px}.field{display:grid;grid-template-columns:1fr 2fr;gap:8px;padding:14px 0;border-top:1px solid #e4ebed}.field small{font-weight:400}.field input,.field select{width:100%;min-width:0}.field input[type=file]{font-size:13px}em{font-style:normal;font-size:13px;color:#925218}em.good{color:#08745f}#notice{font-weight:600;background:#e3f2ec;padding:14px;border-radius:10px}h2{font-size:18px;margin-top:0}#out:empty{display:none}@media(max-width:580px){.field{grid-template-columns:1fr}.right{margin:0}}
+</style>
+<header><div><strong>Apply<span>Pilot</span></strong> Live tests & preview <a href="/drafts">AI drafts</a><a href="/profile">My Profile</a> <a href="/">Back to matches</a></div></header>
+<main><h1>Batch autofill</h1><section><h2>Online review · Chrome or Edge</h2>
+<p>Load the extension folder once in your browser’s Extensions → Developer mode → Load unpacked. Keep this tab open. Open each listing, check the domain, navigate to its application and click ApplyPilot in the toolbar. Review suggestions before filling. Sites may autosave.</p>
+<p>Choose which jobs the extension can access. Removing selections leaves your job listings unchanged.</p>
+<button id="reviewAll">Select all</button> <button id="reviewNone">Remove all</button> <span id="reviewCount"></span>
+<div id="online">Loading selection…</div><p>Edit on the company site, check your résumé attachment, complete declarations and click Submit yourself. Then mark the job applied on the dashboard.</p></section>
+<details><summary>Optional offline tests · submission disabled</summary><section id="live"><h2>Offline preview</h2><p>Select forms to open in separate Edge windows. Each page goes offline before filling. Review and edit there, then close the window. Edits are temporary. Submission is disabled and Applied stays unchanged.</p>
+<small>These are form tests, not eligibility checks. Live tests use My Profile, not the PDF picker in the local preview below.</small>
+<div id="manual"></div><div id="sites"></div><label><input type="checkbox" id="visible" checked> Keep filled forms open for review</label><label style="display:block;margin-top:8px">Review windows <select id="windows"><option value="1">One at a time</option><option value="2">Up to two</option></select></label><small>Close a window to open the next form. Stop batch closes all remaining reviews. Keep ApplyPilot running.</small><br><button id="closeAll"  hidden>Close review windows</button> <button id="review">Review batch</button>
+<div id="confirmBox" hidden><h3>Approve these forms?</h3><div id="selected"></div><p>Use saved contact, pay, availability and education details, professional links and PDF where supported. Include saved AI drafts for relevant questions. Consent, declarations and unknown details stay blank.</p><button id="run">Approve and test · no submission</button> <button id="back">Cancel</button></div>
+<p role="status" id="progress"></p><div id="results"></div></section>
+<style>
+#sites label{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #e3eaed}#sites input{flex-shrink:0}#sites a{margin-left:auto;color:#056454;font-weight:500}#review,#run{background:#08745f;color:white;margin:14px 0}#results details{border-top:1px solid #dae5e7;padding:12px 0}#results summary{cursor:pointer;font-weight:600}#results .line{display:flex;gap:12px;justify-content:space-between;padding:7px 0;font-size:14px}#results .line span:last-child{min-width:100px;text-align:right}#results .ok{color:#076854}#results .todo{color:#895516}#confirmBox{padding:14px;background:#eff7f4;border-radius:8px}#progress{font-weight:600}
+</style>
+<script>
+(()=>{
+const by=id=>document.getElementById(id),make=(t,s)=>{let n=document.createElement(t);n.textContent=s;return n}
+let ids=[],timer,ready=false
+const fromBoard=location.search.includes('selection=1')
+const picks=JSON.parse(sessionStorage.getItem('picks')||'[]')
+const pool=JSON.parse(sessionStorage.reviewPool||'[]')
+for(const u of picks)if(!pool.includes(u))pool.push(u)
+sessionStorage.reviewPool=JSON.stringify(pool)
+fetch('/state').then(r=>r.json()).then(({rows})=>{
+ const box=document.getElementById('online')
+ box.textContent='Select jobs on the dashboard and choose Review selection.'
+ const updateBatch=()=>{
+  sessionStorage.picks=JSON.stringify(picks)
+  document.getElementById('reviewCount').textContent=picks.length+' selected'
+  for(const input of box.querySelectorAll('input'))input.checked=picks.includes(input.value)
+ }
+ for(const j of rows.filter(j=>pool.includes(j.url)&&!j.day&&!j.expired&&j.url.startsWith('https://'))){
+  if(!box.children.length)box.textContent=''
+  const a=document.createElement('a'),p=document.createElement('p')
+  a.href=j.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=j.company+' · '+j.title+' ↗'
+  const input=document.createElement('input')
+  input.type='checkbox';input.value=j.url;input.setAttribute('aria-label','Select '+j.company)
+  input.onchange=()=>{if(input.checked)picks.push(j.url);else picks.splice(picks.indexOf(j.url),1);updateBatch()}
+  p.append(input,' ',a,' · '+new URL(j.url).hostname+(j.verified?' · Verified':' · Unverified — check source'));box.append(p)
+ }
+ document.getElementById('reviewAll').onclick=()=>{picks.splice(0,picks.length,...Array.from(box.querySelectorAll('input'),x=>x.value));updateBatch()}
+ document.getElementById('reviewNone').onclick=()=>{picks.length=0;updateBatch()}
+ updateBatch()
+})
+by('closeAll').onclick=async()=>{await fetch('/close-review',{method:'POST',body:'{}'});setTimeout(load,800)}
+const checks=()=>[...by('sites').querySelectorAll('input')]
+function cancel(){by('confirmBox').hidden=true;by('review').hidden=false;ids=[]}
+by('back').onclick=cancel;by('visible').onchange=cancel
+by('review').onclick=()=>{
+ const chosen=checks().filter(x=>x.checked)
+ if(!chosen.length){by('progress').textContent='Choose at least one company.';return}
+ ids=chosen.map(x=>x.value);by('selected').textContent=chosen.map(x=>x.dataset.name).join(' · ')
+ by('confirmBox').hidden=false;by('review').hidden=true;by('run').textContent=(by('visible').checked?'Open ':'Test ')+ids.length+' · no submission'
+}
+by('run').onclick=async()=>{
+ by('run').disabled=true
+ try{
+ const r=await fetch(by('visible').checked?'/review':'/live',{method:'POST',headers:{'X-Windows':by('windows').value},body:JSON.stringify(ids)})
+ if(!r.ok)throw Error((await r.json()).error)
+ cancel();checks().forEach(x=>x.checked=false);await load()
+ }catch(e){by('progress').textContent=e.message+' Check My Profile or close the previous batch.'}
+ finally{by('run').disabled=false}
+}
+async function load(){
+ clearTimeout(timer)
+ const d=await (await fetch('/live')).json()
+ let selected=null
+ if(!ready&&fromBoard){
+  const state=await (await fetch('/state')).json()
+  const rows=state.rows.filter(j=>!j.day&&!j.expired&&picks.includes(j.url))
+  selected=new Set(rows.map(j=>j.adapter))
+  for(const j of rows.filter(j=>!j.adapter)){
+   const a=make('a','Open manually ↗'),line=make('p',j.company+' · '+j.title+' · ')
+   a.href=j.url;a.target='_blank';a.rel='noopener noreferrer';line.append(a);by('manual').append(line)
+  }
+  if(!rows.length)by('manual').textContent='No active selections. Return to Matches.'
+ }
+ if(!ready)for(const [k,[name,role,url]] of Object.entries(d.sites)){
+ if(selected&&!selected.has(k))continue
+ const l=make('label',''),x=document.createElement('input'),a=make('a','Source ↗')
+ x.type='checkbox';x.checked=!!selected;x.value=k;x.dataset.name=name;x.onchange=cancel;a.href=url;a.target='_blank';a.rel='noopener noreferrer'
+ l.append(x,make('span',name+' · '+role),a);by('sites').append(l)
+ }
+ ready=true
+ by('closeAll').hidden=!d.busy;by('closeAll').textContent=d.opened.length?'Stop batch and close windows':'Stop batch'
+ by('review').hidden=!checks().length||!by('confirmBox').hidden
+ checks().forEach(x=>x.disabled=d.busy);by('review').disabled=d.busy
+ let good=0,total=0,checked=0,drafts=0
+ by('results').replaceChildren()
+ for(const r of d.results){
+ const detail=make('details',''),n=r.fields.filter(x=>x.status==='Matched').length,m=r.fields.filter(x=>x.status==='Draft').length
+ if(r.status==='Checked'){good+=n;drafts+=m;total+=r.fields.length;checked++}
+ detail.append(make('summary',r.company+' · '+(r.status==='Checked'?(n+m)+' / '+r.fields.length+' filled · '+m+' drafts':r.status)))
+ if(r.network!==null)detail.append(make('small',r.network+' outgoing requests after isolation · '+r.attempts+' submit attempts · '+r.blocked+' blocked requests'))
+ for(const f of r.fields){
+ const line=make('div',''),status=make('span',f.status);line.className='line';status.className=f.status==='Matched'?'ok':'todo'
+ line.append(make('span',f.label),status);detail.append(line)
+ }
+ by('results').append(detail)
+ }
+ by('progress').textContent=d.error?'Batch stopped · '+d.error:d.busy?'Checking live forms · '+d.results.length+' of '+d.total+' complete…':d.total?d.date+' · '+checked+' forms checked · '+(good+drafts)+' of '+total+' filled · '+good+' profile or form values · '+drafts+' drafts · '+(total-good-drafts)+' unfilled':''
+ if(d.opened.length)by('progress').textContent='Open in Edge: '+d.opened.join(', ')+' · '+d.results.length+' of '+d.total+' processed'
+ if(d.busy)timer=setTimeout(poll,2000)
+}
+function poll(){load().catch(()=>{by('progress').textContent='Reconnecting to local server…';timer=setTimeout(poll,3000)})}
+poll()
+})()
+</script>
+<h2>Local preview · KubeNine</h2><p>Approve a local preview of the selected forms. No fields are sent to employers. This test does not change your Applied history.</p>
+<section><h2>1 · Choose applications</h2><div id="choices"></div><small>Your saved details take priority over PDF text. Only supported forms appear here. This pilot uses the KubeNine application fields captured on 22 December 2026.</small></section>
+<section><h2>2 · Select your résumé</h2><div class="row"><button id="pick">Browse PDF</button><input id="pdf" type="file" accept="application/pdf" hidden><small id="fileName">Up to 1.5 MB. Your saved PDF is preselected. Profile values override PDF text.</small><button id="approve" class="right" disabled>Approve preview</button></div></section>
+<div id="notice" role="status">No jobs approved yet.</div><div id="out"></div><button id="reset" hidden>Clear preview</button></details></main>
+<script>
+const $=id=>document.getElementById(id),el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n}
+let jobs=[],revision=0
+const selected=()=>jobs.filter((j,i)=>$('job'+i).checked)
+function update(){
+ revision++;$('out').replaceChildren();$('reset').hidden=true
+ const f=$('pdf').files[0],n=selected().length
+ $('fileName').textContent=f?f.name:'PDF up to 1.5 MB · Local processing only'
+ $('approve').textContent='Approve preview ('+n+')'
+ $('approve').disabled=!n||!f||f.size>1500000
+ $('notice').textContent=f&&f.size>1500000?'Choose a PDF under 1.5 MB.':n+' selected · Preview only'
+}
+$('pick').onclick=()=>$('pdf').click();$('pdf').onchange=update
+$('reset').onclick=()=>{$('pdf').value='';document.querySelectorAll('[type=checkbox]').forEach(x=>x.checked=false);update()}
+const hints={mobile:'10 digits, without +91',notice_period:'Choose your actual availability',current_ctc:'Annual compensation in lakh rupees',experience:'Years of relevant work, excluding internships',graduation_year:'Degree completion year',resume:'PDF, maximum 1.5 MB'}
+function draw(job,file,values){
+ const card=el('article');card.append(el('h2',job.company+' · '+job.title),el('p','Review the filled values. Missing answers stay blank. Edits last until you leave or clear the preview.'))
+ let count=0
+ for(const field of job.fields){
+  const row=el('div'),label=el('label',field.label),input=el(field.type==='select'?'select':'input'),status=el('em')
+  row.className='field';input.id='preview'+jobs.indexOf(job)+'_'+field.name;input.name=field.name;label.htmlFor=input.id;input.autocomplete='off'
+  if(field.type==='select'){
+   input.add(new Option('Choose…',''));for(const [v,t] of field.options)input.add(new Option(t,v))
+  }else input.type=field.type
+  for(const [k,v] of Object.entries(field.attrs))input.setAttribute(k,v)
+  if(field.name==='resume'&&field.type==='file'){const dt=new DataTransfer();dt.items.add(file);input.files=dt.files}
+  else if(values[field.name])input.value=values[field.name]
+  if(input.value&&input.checkValidity()){count++;status.className='good';status.textContent='Filled · check value'}else{input.value='';status.textContent='Needs your input'}
+  label.append(el('br'),status);const col=el('div');col.append(input);if(hints[field.name])col.append(el('small',hints[field.name]))
+  input.oninput=()=>{status.className='';status.textContent=!input.value?'Needs your input':input.checkValidity()?'Edited locally':'Invalid format'}
+  row.append(label,col);card.append(row)
+ }
+ $('out').append(card);return count
+}
+$('approve').onclick=async()=>{
+ const file=$('pdf').files[0],batch=selected(),current=++revision
+ $('approve').disabled=true;$('out').replaceChildren()
+ try{
+  const r=await fetch('/preview',{method:'POST',body:file})
+  if(!r.ok)throw Error()
+  const vals=await r.json();if(current!==revision)return
+  let n=0,total=0
+  for(const j of batch){n+=draw(j,file,vals);total+=j.fields.length}
+  $('notice').textContent=n+' of '+total+' fields filled · '+(total-n)+' need review · Nothing submitted'
+  $('reset').hidden=false
+ }catch{if(current===revision){$('notice').textContent='Could not read this PDF. Try a text-based résumé.';$('approve').disabled=false}}
+}
+fetch('/personal',{method:'POST',body:'{}'}).then(r=>r.json()).then(p=>{
+ if(p.pdf&&!$('pdf').files.length){const dt=new DataTransfer();dt.items.add(new File([Uint8Array.from(atob(p.pdf),c=>c.charCodeAt(0))],p.filename||'resume.pdf',{type:'application/pdf'}));$('pdf').files=dt.files;update()}
+}).catch(()=>{$('notice').textContent='Unable to read saved profile.'})
+fetch('/forms').then(r=>r.json()).then(list=>{
+ jobs=list
+ jobs.forEach((j,i)=>{const l=el('label'),c=el('input');c.type='checkbox';c.id='job'+i;c.onchange=update;l.append(c,el('span',j.company+' · '+j.title+' · '+j.place+' · '+j.fields.length+' fields'));$('choices').append(l)})
+ if(!jobs.length)$('choices').textContent='No supported open forms available.'
+})
+</script></html>

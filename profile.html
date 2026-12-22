@@ -1,0 +1,72 @@
+<!doctype html><html lang="en"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>My Profile · ApplyPilot</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f8;color:#19333c;font:15px/1.5 "Segoe UI",sans-serif}header{background:#102d32;color:white}header div,main,footer div{max-width:980px;margin:auto;padding:18px 5%}header div,footer div,.row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}header strong{font-size:21px;margin-right:auto}header span,header a{color:#8aeed5}h1{margin:8px 0 0}p,small{color:#516973}p{margin:6px 0 18px}section{background:white;border:1px solid #dae5e7;border-radius:14px;padding:20px;margin:15px 0}h2{font-size:18px;margin:0 0 13px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:15px}label{font-size:14px;font-weight:600;min-width:0}input,select,button,textarea{font:inherit;color:inherit;background:white;border:1px solid #bfcfd4;padding:10px 12px;border-radius:8px}input,select,textarea{font-weight:400;width:100%;margin-top:5px}button{cursor:pointer;font-weight:600}button:hover{border-color:#097861}button:disabled{opacity:.5}#save{background:#08745f;color:white}#del{color:#9a3021}#status{margin-right:auto;color:#075f51}footer{position:sticky;bottom:0;background:white;border-top:1px solid #d6e3e5}footer div{padding-block:12px}#filename{overflow-wrap:anywhere}#count{color:#08745f;font-weight:600}#pdf{max-width:340px}small{display:block;font-weight:400}@media(max-width:620px){.grid{grid-template-columns:1fr}header strong{width:100%}#status{width:100%}}
+</style>
+<header><div><strong>Apply<span>Pilot</span></strong><a href="/">Matches</a><a href="/drafts">AI drafts</a><a href="/batch">Batch autofill</a></div></header>
+<main><h1>My Profile</h1><p>Save roles and locations, then refresh jobs. Refresh can send role and location keywords to public job sites. Add matching cities below for relocation and office answers. Leave unknown answers blank. Saving never sends an application.</p>
+<section><h2>Résumé</h2><div class="row"><span id="filename">No PDF saved</span><button id="remove">Remove PDF</button></div><input id="pdf" type="file" accept="application/pdf"><small>Choose a PDF up to 1.5 MB. Blank contact fields are filled from its text where possible. Save to retain the file.</small></section>
+<form id="details" autocomplete="off"></form>
+<section><div id="count"></div><p>Personal details and the selected PDF are encrypted in the local database on this computer. Anyone with access to your active session can open this profile. Deleting it keeps your job history and the separate matching skill list.</p><button id="del">Delete saved profile</button></section>
+</main><footer><div><span id="status" role="status">Loading…</span><button id="save" disabled>Save profile</button></div></footer>
+<script>
+const $=id=>document.getElementById(id)
+const sections=[
+['Contact',[['fullname','Full name'],['first_name','First name'],['last_name','Last name'],['email','Email','email'],['mobile','Mobile number','tel','10 digits without +91'],['location','Current city']]],
+['Previous employment or training',[['previous','Most recent employer or host'],['previous_title','Most recent title (include Intern if applicable)'],['jobtype','Type of experience',['Internship','Training','Full-time','Part-time','Contract']],['previous_start','Start month','month'],['previous_end','End month','month'],['training','Internship training and assignments'],['customer','Customer-facing work or training','text','Use your own words. Leave blank if unknown.']]],
+['Application answers',[['country','Current country'],['travel','Travel to customer sites',['Yes','No']],['current_student','Currently attending college',['Yes','No']],['india_auth','Authorized to work in India',['Yes','No']],['sponsor','Need visa sponsorship in India now or later',['Yes','No']]]],
+['Education',[['discipline','Discipline'],['degree_type','Degree type'],['college','College or university'],['degree','Degree and specialization'],['graduation_year','Graduation year','number'],['cgpa','CGPA','number']]],
+['Experience and pay',[['experience','Relevant experience in years','number','Exclude internships. Use 0 for none.'],['internship','Internship experience in months','number'],['current_ctc','Current annual CTC in ₹ lakh','number'],['expected_ctc','Expected monthly pay in ₹','number'],['notice_period','Notice period',[['0','Immediate'],...['15','30','45','60','90'].map(v=>[v,v+' days'])]],['availability','Available from','date']]],
+['Work preferences',[['roles','Target roles (comma-separated)'],['regions','Search locations (comma-separated)'],['workmode','Work arrangement (remote, hybrid or onsite)'],['relocate','Willing to relocate',['Yes','No','Depends on location']],['authorization','Work authorization'],['skills','Key skills']]],
+['Professional links',[['linkedin','LinkedIn','url'],['github','GitHub','url'],['portfolio','Portfolio','url']]]]
+sections.unshift(...sections.splice(5,1))
+sections[0][1].push(['employment_type','Employment sought',['Internship','Full-time','Both']],['provider','Local AI',['Qwen (browser)','Llama 3.2 (Ollama)']])
+const fields={}, groups={}
+const extras={
+ 'Work preferences':[['moves','Location preferences',['City or region','Relocate here?','Work from office here?']]],
+ 'Professional links':[['links','Professional link',['Label','URL']]],
+ 'Education':[['education','Earlier education',['Institution','Degree','Year']]],
+ 'Previous employment or training':[['employment','Earlier experience',['Organization','Title','Dates','Description']]],
+ 'Application answers':[['answers','Reusable answer',['Company (blank for all)','Exact question','Reviewed answer']]]
+}
+function repeat(section,key,name,labels){
+ const list=document.createElement('div'),add=document.createElement('button')
+ add.type='button';add.textContent='+ '+name
+ function row(values=[]){
+  const grid=document.createElement('div');grid.className='grid';grid.style.marginBlock='12px'
+  labels.forEach((title,i)=>{
+   const label=document.createElement('label'),x=document.createElement(title.endsWith('?')?'select':'input')
+   if(title.endsWith('?'))for(const v of ['','Yes','No'])x.add(new Option(v||'Choose…',v))
+   if(title==='URL')x.type='url'
+   x.value=values[i]||'';label.textContent=title;label.append(x);grid.append(label)
+  })
+  const del=document.createElement('button');del.type='button';del.textContent='Remove';del.onclick=()=>{grid.remove();dirty()}
+  grid.append(del);list.append(grid)
+ }
+ add.onclick=()=>{row();dirty()};section.append(list,add)
+ groups[key]={load(v){list.replaceChildren();JSON.parse(v||'[]').forEach(row)},read(){return JSON.stringify([...list.children].map(g=>[...g.querySelectorAll('input,select')].map(x=>x.value.trim())).filter(a=>a.some(Boolean)))}}
+}
+for(const [heading,items] of sections){
+ let section=document.createElement('section'),h=document.createElement('h2'),grid=document.createElement('div');grid.className='grid';h.textContent=heading;section.append(h,grid);$('details').append(section)
+ for(const args of extras[heading]||[])repeat(section,...args)
+ for(const [key,title,type,hint] of items){
+ let label=document.createElement('label');label.textContent=title
+ let select=Array.isArray(type),x=document.createElement(select?'select':'input');fields[key]=x;x.name=x.id=key
+ if(select){x.add(new Option('Choose…',''));for(const v of type)x.add(Array.isArray(v)?new Option(v[1],v[0]):new Option(v,v))}
+ else{x.type=type||'text';x.maxLength=1000;if(type==='number'){x.min=0;x.step=key==='experience'?'.1':['cgpa','current_ctc'].includes(key)?'.01':'1'}if(key==='mobile'){x.pattern='[0-9]{10}';x.maxLength=10}if(key==='graduation_year'){x.min=1900;x.max=2100}}
+ label.append(x);if(hint){let sm=document.createElement('small');sm.textContent=hint;label.append(sm)}grid.append(label)
+ }}
+let doc={}
+function update(){let n=['fullname','email','mobile','graduation_year','experience','current_ctc','notice_period'].filter(k=>fields[k].value!=='').length+Number(!!doc.pdf);$('count').textContent=n+' of 8 core fields available';$('filename').textContent=doc.filename||'No PDF saved';$('remove').hidden=!doc.pdf}
+function dirty(){update();$('status').textContent='Unsaved changes'}
+function show(p){for(const [k,g] of Object.entries(groups))g.load(p[k]);for(let k in fields)fields[k].value=p[k]||'';doc=p.pdf?{pdf:p.pdf,filename:p.filename}:{};$('pdf').value='';update()}
+async function post(url,x){let r=await fetch(url,{method:'POST',body:x});if(!r.ok)throw Error();return r.json()}
+$('details').oninput=dirty;$('details').onsubmit=e=>e.preventDefault()
+$('remove').onclick=()=>{doc={};$('pdf').value='';dirty()}
+$('pdf').onchange=async()=>{const f=$('pdf').files[0];if(!f)return;$('save').disabled=true
+try{if(f.size>1500000)throw Error();const vals=await post('/extract-profile',f);let bytes=new Uint8Array(await f.arrayBuffer()),str='';for(let i=0;i<bytes.length;i+=8192)str+=String.fromCharCode(...bytes.subarray(i,i+8192));doc={filename:f.name,pdf:btoa(str)};for(let k in vals)if(fields[k]&&!fields[k].value)fields[k].value=vals[k];dirty()}catch{$('status').textContent='Use a readable PDF under 1.5 MB.'}finally{$('save').disabled=false}}
+async function save(p){try{await post('/save-profile',JSON.stringify(p));show(p);$('status').textContent=Object.keys(p).length?'Saved locally':'Profile deleted'}catch{$('status').textContent='Could not save. Check the fields.'}}
+$('save').onclick=()=>{if($('details').reportValidity())save({...Object.fromEntries(Object.entries(groups).map(([k,g])=>[k,g.read()])),...Object.fromEntries(new FormData($('details'))),...doc})}
+$('del').onclick=()=>{if(confirm('Delete saved personal details and PDF?'))save({})}
+post('/personal','{}').then(p=>{show(p);$('save').disabled=false;$('status').textContent='Local profile ready'}).catch(()=>{$('status').textContent='Unable to load profile.'})
+</script></html>
+

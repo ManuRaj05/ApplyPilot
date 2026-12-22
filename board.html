@@ -1,0 +1,98 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ApplyPilot · Job matches</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f8;color:#192c35;font:14px/1.5 "Segoe UI",sans-serif}header{background:#102d32;color:white}header>div,main{max-width:1280px;margin:auto;padding:20px 4%}header>div,.row,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.logo{font-size:21px;letter-spacing:-.7px;font-weight:700}.logo b{color:#78e4c5}header small{color:#b8d8d3}button,.btn,select,input,textarea{font:inherit;color:inherit;background:white;border:1px solid #d8e0e3;padding:9px 13px;border-radius:8px;cursor:pointer}button,.btn{font-weight:600}button:hover,.btn:hover{border-color:#008369;background:#edfbf8;color:#006652}button:disabled{opacity:.5}.primary{background:#08745f;border-color:transparent;color:white}.push{margin-left:auto}header button{background:#24454a;border-color:#446468}h1{margin:12px 0 1px;font-size:32px;letter-spacing:-1px}p{margin:4px 0 14px}p,small,.muted{color:#566875}small{font-size:13px}.profile{background:#e7f3ee;border:1px solid #cfe7dd;padding:16px 20px;border-radius:13px;margin:22px 0}.profile strong{display:block;font-size:16px}summary{cursor:pointer;font-weight:600}.profile details{margin-top:8px}nav{gap:4px;border-bottom:1px solid #d6dfe3;margin:16px 0}nav button{border:0;border-radius:0;background:none;color:#576875;padding:12px 16px}nav .on{box-shadow:inset 0 -3px #06745f;color:#046452}input[type=search]{flex:1;min-width:160px;cursor:text}.panel{border-radius:12px;border:1px solid #dae2e6;background:white;overflow:hidden;margin:14px 0 28px}table{border-collapse:collapse;width:100%;text-align:left}th{background:#eef1f4;font-size:12px;color:#4a5e6c;letter-spacing:.3px}td,th{padding:15px 14px;border-bottom:1px solid #e7ebee}td:nth-child(2){width:35%}td:first-child{width:105px}td details{margin-top:5px}td a{color:#162d3a;font-size:15px;font-weight:650;text-decoration:none}td a:hover{text-decoration:underline;color:#006958}td small{display:block}td summary{color:#06735f;font-size:13px}.meter{height:5px;background:#e7efed;border-radius:5px;margin-top:7px}.meter div{height:100%;background:#0d9175;border-radius:5px}.pct{font-size:19px;font-weight:700;color:#086454}.tag{font-size:12px;color:#925719;background:#fff2d9;border-radius:6px;padding:3px 7px;display:inline-block;margin-top:3px}td button{font-size:13px;white-space:nowrap}td label{cursor:pointer;font-weight:600;color:#885910}input{accent-color:#08745f}td label input{vertical-align:middle}#msg{color:#12654d;margin:8px 0}#msg:empty{display:none}dialog{border:0;border-radius:16px;width:min(460px,96vw);color:inherit}dialog::backdrop{background:#112c3577}textarea{width:100%;cursor:text}#skills{max-width:900px;margin-top:8px}.empty{text-align:center;padding:38px}.minor{background:transparent;border:none;text-decoration:underline}.warn{color:#994021}
+@media(max-width:820px){thead{display:none}tr{display:grid;grid-template-columns:1fr auto;border-bottom:1px solid #ccd9dc;padding:12px}td{display:block;border:none;padding:6px}td:nth-child(2){grid-column:1;grid-row:1;width:auto}td:first-child{grid-column:2;grid-row:1;width:auto}td:nth-child(3){grid-column:1/-1}nav button{font-size:13px;padding:10px 6px}.push{margin-left:0}header button{margin-left:auto!important}header small{display:none}.profile{padding:14px}main{padding-top:10px}h1{font-size:26px}}
+</style>
+<header><div><span class="logo">Apply<b>Pilot</b></span><small>Local workspace</small><a style="color:#84f2d6;font-weight:600" href="/profile">My Profile</a> <a href="/drafts" style="color:#84f2d6">AI drafts</a><a href="/batch" style="color:#84f2d6;font-weight:600">Batch autofill</a><button id="refresh" class="push">↻ Refresh jobs</button></div></header>
+<main><h1>Job matches</h1><p>Entry level & internships · Configure search in My Profile</p>
+<section class="profile"><div class="row"><div><strong id="summary"></strong><small id="note">Only the detected skill list is saved on this computer.</small></div><button class="primary push" id="browse">Browse résumé</button><input type="file" id="upload" accept=".pdf,.docx,.txt" hidden><button id="paste">Paste text</button></div>
+<details id="details"><summary>Detected skills & scoring</summary><div id="skills"></div><p>Each percentage is the share of recognized job skills also found in your résumé. Fewer than four job skills means too little evidence to rank. Check eligibility, availability and pay separately.</p><button class="minor" id="clear">Remove saved skills</button></details></section>
+<div id="msg" role="status"></div><nav id="tabs"></nav>
+<div class="row"><input type="search" id="q" placeholder="Search companies, jobs or skills" aria-label="Search"><select id="place" aria-label="Location"></select><select id="ver" aria-label="Verification"><option value="">All statuses</option><option value="u">Unverified only</option><option value="v">Verified only</option></select><select id="route" aria-label="Application method"><option value="">All application methods</option><option>Direct apply</option><option>Email</option><option>Login</option><option>Check source</option></select><select id="pay"  aria-label="Pay filter"><option value="">All pay types</option><option value="hide">Hide unpaid</option><option value="only">Unpaid only</option></select></div>
+<div class="row" style="margin-top:13px"><strong id="total"></strong><small>Sorted by skill overlap</small><small class="push">Check Verified after reviewing the source.</small></div>
+<section class="row" style="position:sticky;top:0;z-index:3;padding:12px;background:#e6f3ed;border-radius:12px"><label><input type="checkbox" id="supported"> Offline test supported</label><small id="picked"></small><button id="selectAll" class="push" title="Add all active jobs in the filtered list to review">Select all</button><button id="unpick" title="Clear the entire review selection without deleting jobs">Remove all</button><button id="prepare" class="primary">Review selection</button></section>
+<div class="panel"><table><thead><tr><th>Match</th><th>Opportunity ↗</th><th>Location</th><th>Verified</th><th>Applied</th></tr></thead><tbody id="list"></tbody></table><div id="empty" class="empty" hidden>No matches here. Try another tab or refresh jobs after saving your search locations in My Profile.</div></div>
+<p>Marking a job applied hides likely reposts from the same employer, role family, employment type and location. Undo anytime in Applied. Nothing is submitted.</p></main>
+<dialog id="box"><h2>Paste résumé text</h2><textarea rows="10" id="text" aria-label="Résumé text"></textarea><div class="row"><button id="cancel">Cancel</button><button class="primary push" id="rank">Rank jobs</button></div></dialog>
+<dialog id="compose" style="width:min(570px,90vw);border:0;border-radius:16px;padding:24px;color:#163b35"><h2>Application email</h2><p>Check the address and any requested subject on the original listing. Attach your résumé yourself. Edits last until you close this draft.</p>
+<label>To<input id="recipient" style="width:100%"></label><label>Subject<input id="subject" style="width:100%"></label><label>Message<textarea id="message" rows="12" style="width:100%;font:inherit"></textarea></label>
+<button id="copyDraft" class="primary">Copy message</button> <button id="closeDraft">Close</button><small id="copyStatus"></small></dialog>
+<script>
+const $=id=>document.getElementById(id),esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const picks=new Set(JSON.parse(sessionStorage.getItem('picks')||'[]'))
+function tally(){
+ const available=data.rows.filter(j=>!j.day&&!j.expired&&!flags[j.id]?.hidden)
+ for(const u of picks)if(!available.some(j=>j.url===u))picks.delete(u)
+ sessionStorage.setItem('picks',JSON.stringify([...picks]))
+ const auto=available.filter(j=>picks.has(j.url)&&j.adapter).length
+ $('picked').textContent=picks.size+' selected for online review'
+ $('prepare').disabled=!picks.size;$('unpick').disabled=!picks.size
+}
+$('supported').onchange=()=>render()
+$('unpick').onclick=()=>{picks.clear();render()}
+$('prepare').onclick=()=>{sessionStorage.reviewPool=JSON.stringify([...picks]);location.href='/batch?selection=1'}
+window.onpageshow=e=>{if(e.persisted)location.reload()}
+let data,tab='Matches',timer;
+const flags=JSON.parse(localStorage.getItem('jobFlags')||'{}')
+const belongs=(j,t)=>t==='Saved'?!j.day&&flags[j.id]?.saved&&!flags[j.id]?.hidden:group(j)===t
+const group=j=>j.day?'Applied':flags[j.id]?.hidden?'Hidden':j.group!=='Direct'||j.expired?'Review':'Matches';
+async function api(path='/state',body,format){
+ try{
+ const r=await fetch(path,body===undefined?{}:{method:'POST',headers:{'X-Format':format||'json'},body:format?body:JSON.stringify(body)});
+ const d=await r.json();if(!r.ok)throw Error(d.error);
+ data=d;let old=$('place').value;
+ const menu=$('place')
+ menu.replaceChildren(new Option('All locations',''))
+ for(const preferred of [true,false]){
+  const group=document.createElement('optgroup')
+  group.label=preferred?'My locations':'Other listing locations'
+  for(const entry of d.locations.filter(l=>l.preferred===preferred)){
+   const count=d.rows.filter(j=>!j.day&&!j.expired&&entry.places.includes(j.place)).length
+   group.append(new Option(entry.label+' · '+count,entry.label))
+  }
+  if(group.children.length)menu.append(group)
+ }
+ $('place').value=old;$('refresh').disabled=d.busy;$('refresh').textContent=d.busy?'Refreshing…':'↻ Refresh jobs';
+ $('msg').textContent=d.busy?'Checking public boards. Keep the local server running.':path==='/apply'?(body.on?'Moved to Applied. Matching reposts will be hidden.':'Returned to active listings.'):path==='/resume'?'Résumé processed locally. Rankings updated.':d.status;
+ clearTimeout(timer);if(d.busy)timer=setTimeout(()=>api(),4000);render()
+ }catch(e){$('msg').textContent=e.message;render()}
+}
+function render(){
+ if(!data)return;
+ $('summary').textContent=data.profile.length?data.profile.length+' skills detected in your résumé':'Add a résumé to rank jobs';
+ $('details').hidden=!data.profile.length;$('skills').textContent=data.profile.join(' · ');
+ $('tabs').innerHTML=['Matches','Review','Saved','Hidden','Applied'].map(t=>'<button class="'+(t===tab?'on':'')+'" data-tab="'+t+'">'+t+' · '+data.rows.filter(j=>belongs(j,t)).length+'</button>').join('');
+ let rows=data.rows.filter(j=>belongs(j,tab)&&(!$('route').value||$('route').value===(j.route||"Check source"))&&(!$('supported').checked||j.adapter)&&(!$('place').value||data.locations.find(l=>l.label===$('place').value)?.places.includes(j.place))&&(!$('pay').value||($('pay').value==='only')===(j.pay==='Unpaid'))&&(!$('ver').value||j.verified===($('ver').value==='v'))&&[j.title,j.company,j.place,...j.skills].join(' ').toLowerCase().includes($('q').value.trim().toLowerCase()));
+ const eligible=rows.filter(j=>!j.day&&!j.expired&&!flags[j.id]?.hidden)
+ $('selectAll').disabled=!eligible.length
+ $('selectAll').onclick=()=>{for(const j of eligible)picks.add(j.url);render()}
+ tally();$('total').textContent=rows.length+' jobs';$('empty').hidden=rows.length>0;
+ $('list').innerHTML=rows.map(j=>{
+ let i=data.rows.indexOf(j);
+ const pick=(j.day||j.expired||flags[j.id]?.hidden)?'':'<label style="display:block;color:#096856;margin-bottom:5px"><input type="checkbox" data-pick="'+i+'" '+(picks.has(j.url)?'checked':'')+'> '+'Select for review'+'</label>'
+ return '<tr><td>'+pick+(j.score==null?'<small>'+(data.profile.length?'Low evidence':'—')+'</small>':'<span class="pct">'+j.score+'%</span><div class="meter"><div style="width:'+j.score+'%"></div></div><small>'+j.hits.length+' of '+j.skills.length+'</small>')+'</td><td><a href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">'+esc(j.title)+' ↗</a><small>'+esc(j.company)+' · '+esc(j.source)+'</small><span class="tag" title="Estimated from saved listing. Confirm on the source page.">'+esc(j.route||'Check source')+'</span>'+(j.route==='Email'?'<button data-draft="'+i+'">Draft email</button>':'')+(j.pay==='Unpaid'?'<span class="tag">Unpaid</span>':'')+'<details><summary>Skill details</summary><b>Matched</b> '+esc(j.hits.join(', ')||'—')+'<br><b>Not found in résumé</b> '+esc(j.missing.join(', ')||'—')+'<br>'+esc(j.reason)+(j.deadline?'<br>Listed expiry '+esc(j.deadline):'')+'</details></td><td>'+esc(j.place)+(tab==='Review'?'<small>'+esc(j.expired?'Expired':j.group)+'</small>':'')+'</td><td><label><input type="checkbox" data-check="'+i+'" '+(j.verified?'checked':'')+'> '+(j.verified?'Verified':'Unverified')+'</label></td><td><button data-apply="'+i+'">'+(j.day?'Undo':'Mark applied')+'</button><small>'+esc(j.day)+'</small>'+(j.day?'':'<button data-flag="saved" data-i="'+i+'">'+(flags[j.id]?.saved?'Unsave':'Save')+'</button> <button data-flag="hidden" data-i="'+i+'">'+(flags[j.id]?.hidden?'Restore':'Hide')+'</button>')+'</td></tr>'
+ }).join('')
+}
+$('tabs').onclick=e=>{if(e.target.dataset.tab){tab=e.target.dataset.tab;$('place').value=$('q').value=$('ver').value='';$('route').value=$('pay').value='';$('supported').checked=false;render()}};
+$('closeDraft').onclick=()=>$('compose').close()
+$('copyDraft').onclick=async()=>{
+ try{await navigator.clipboard.writeText($('message').value);$('copyStatus').textContent='Message copied'}
+ catch{$('message').select();$('copyStatus').textContent='Press Ctrl+C to copy'}
+}
+async function draft(j){
+ let p={}
+ try{p=await (await fetch('/personal',{method:'POST',body:'{}'})).json()}catch{}
+ const skills=j.hits.slice(0,4)
+ $('recipient').value=j.recipient||''
+ $('subject').value='Application for '+j.title+' – '+(p.fullname||'[Your name]')
+ $('message').value=['Dear '+j.company+' hiring team,','I’m applying for the '+j.title+' position.'+(skills.length?' My background includes '+skills.join(', ')+'.':''),'I would welcome the opportunity to discuss how I could contribute to your team. Thank you for considering my application.',['Best regards,',p.fullname||'[Your name]',p.email,p.linkedin,p.github].filter(Boolean).join('\n')].join('\n\n')
+ $('copyStatus').textContent=''
+ $('compose').showModal()
+}
+$('list').onclick=e=>{if(e.target.dataset.draft!=null)return draft(data.rows[e.target.dataset.draft]);const {flag,i}=e.target.dataset;if(flag){const j=data.rows[i],o=flags[j.id]??={};o[flag]=!o[flag];localStorage.jobFlags=JSON.stringify(flags);render();return}if(e.target.dataset.apply!=null){let j=data.rows[e.target.dataset.apply];api('/apply',{url:j.url,on:!j.day})}};
+$('list').onchange=e=>{if(e.target.dataset.pick!=null){let j=data.rows[e.target.dataset.pick];if(e.target.checked)picks.add(j.url);else picks.delete(j.url);tally();return}if(e.target.dataset.check!=null)api('/verify',{url:data.rows[e.target.dataset.check].url,on:e.target.checked})};
+for(let id of ['q','place','ver','pay','route'])$(id).oninput=render;
+$('browse').onclick=()=>$('upload').click();$('upload').onchange=e=>{let f=e.target.files[0];if(f)api('/resume',f,f.name.split('.').pop().toLowerCase());e.target.value=''};
+$('paste').onclick=()=>$('box').showModal();$('cancel').onclick=()=>$('box').close();$('rank').onclick=()=>{api('/resume',$('text').value,'txt');$('text').value='';$('box').close()};
+$('clear').onclick=()=>api('/clear',{});$('refresh').onclick=()=>api('/refresh',{});api()
+</script></html>

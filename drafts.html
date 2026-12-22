@@ -1,0 +1,68 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI drafts · ApplyPilot</title>
+<style>
+body{margin:0;background:#f4f6f8;color:#16333a;font:15px/1.5 Segoe UI,sans-serif}header{background:#112d32;color:white}header div,main,footer div{max-width:930px;margin:auto;padding:16px 4%}header div,footer div{display:flex;gap:15px;align-items:center;flex-wrap:wrap}strong{margin-right:auto;font-size:20px}a{color:#98ebd5}p{color:#475e65}button,textarea{font:inherit;border:1px solid #b3cbcc;border-radius:8px;padding:10px 13px;color:inherit;background:white}button{cursor:pointer}button:disabled{opacity:.5}button.main{background:#08745f;color:white}article,details{background:white;padding:18px;border-radius:14px;margin:16px 0}textarea{width:100%;box-sizing:border-box;resize:vertical}h2{font-size:17px;margin:0 0 8px}footer{background:white;position:sticky;bottom:0}#msg{margin-right:auto}summary{cursor:pointer}small{color:#52676a}h1{margin-bottom:0}article button{margin-top:8px}
+</style>
+<header><div><strong>ApplyPilot</strong><a href="/">Matches</a><a href="/profile">My Profile</a><a href="/batch">Batch autofill</a></div></header>
+<main><h1>Local AI drafts</h1><p><strong id="engine"></strong> · Runs on this computer. Generated text can misstate employers and experience. Check every sentence before saving. Only saved drafts are used in isolated tests. No applications are sent.</p>
+<details><summary>Résumé excerpt used by the model</summary><p id="facts"></p></details>
+<button class="main" id="all" disabled>Generate empty drafts</button>
+<div id="items"></div>
+<article><h2>Try a custom application question</h2><textarea rows="2" id="question" placeholder="Describe a project where you automated deployment."></textarea><button id="custom">Draft answer</button><p>For facts, legal questions, salary or commitments, use My Profile instead.</p><textarea rows="5" id="answer" placeholder="Your draft appears here. Copy reviewed answers into My Profile → Reusable answer."></textarea></article>
+</main><footer><div><span id="msg" role="status">Reading local profile…</span><label><input type="checkbox" id="checked"> I checked the facts</label><button class="main" id="save">Save reviewed drafts</button></div></footer>
+<script type="module">
+let llama=false
+const $=id=>document.getElementById(id)
+const tasks={letter_cog:['CogFocus','Cloud & DevOps Engineer Intern'],letter_hindu:['HinduTone','DevOps Intern'],answer_hr:['HackerRank','Describe your customer-facing experience in internships or full-time roles.'],letter_ep:['Everpure','DevOps Engineer'],letter_kube:['KubeNine','DevOps Engineer Intern'],letter_hr:['HackerRank','Forward Deployed Engineer']}
+let info,model,boxes={},busy=false
+async function api(url,obj={}){let r=await fetch(url,{method:'POST',body:JSON.stringify(obj)});if(!r.ok)throw Error('Missing profile or readable PDF');return r.json()}
+async function generate(k){
+ const [company,task]=tasks[k]||['',$('question').value.trim()]
+ if(!task)return
+ const profile=info.profile
+ const box=boxes[k]||$('answer')
+ if(!model&&!llama){
+ const {Wllama}=await import('/wllama.js')
+ $('msg').textContent='Loading the local model…'
+ const inst=new Wllama({'single-thread/wllama.wasm':'/single.wasm','multi-thread/wllama.wasm':'/multi.wasm'})
+ const response=await fetch('/qwen.gguf');if(!response.ok)throw Error('Run Install AI.cmd and try again.');const blob=await response.blob()
+ await inst.loadModel([blob],{n_threads:6,n_ctx:1536,n_batch:256,seed:42})
+ model=inst
+ }
+ $('msg').textContent='Writing '+(company||'custom answer')+'…'
+ const letter=k.startsWith('letter')
+ let facts=info.facts.slice(0,730)+(letter?'':' '+(profile.training||''))
+ let instruction='Write a first-person answer to this question in 45 words. If facts are absent say which detail is missing. '+task
+ if(letter)instruction='Summarize one personal project in two first-person sentences, 45 words. Focus on '+(task.includes('Forward')?'React and FastAPI':'infrastructure and deployment')+'. Start with In my personal project. Do not mention any company or job title.'
+ if(k==='answer_hr'&&!profile.customer){facts=(profile.customer||'No customer-facing tasks are documented.')+' '+(profile.training||'');instruction='Answer in two simple sentences. Describe my internship as training only. Do not imply client contact. If there is no evidence, explicitly say I cannot cite a customer-facing assignment. Question: '+task}
+ if(k==='answer_hr'&&profile.customer)facts=profile.customer;
+ const prompt='<|im_start|>system\nWrite concise, factual English for a job applicant. Use only the supplied evidence. Never invent clients, employment, results or skills. Return only requested prose.<|im_end|>\n<|im_start|>user\nDegree: '+(profile.degree||'')+'. Internship: '+(letter?'not relevant':(profile.previous_title||'')+' at '+(profile.previous||''))+'. Evidence: '+facts+'\n'+instruction+'<|im_end|>\n<|im_start|>assistant\n'
+ const out=llama?await api('/ollama',{prompt:prompt.replace(/<\|im_(start|end)\|>/g,' ')}).then(r=>r.answer).catch(()=>{throw Error('Start Ollama and install llama3.2:3b')}):await model.createCompletion(prompt,{nPredict:145,sampling:{temp:0.15},stopTokens:[151645,151643],useCache:false})
+ let t=out.split('<|')[0].trim()
+ if(!t)throw Error('Empty model output')
+ box.value=letter?'Dear '+company+' hiring team,\n\nI am applying for the '+task+' position. '+t+'\n\nThank you for considering my application.\n'+(profile.fullname||''):t
+}
+async function run(keys){
+ if(busy)return
+ $('checked').checked=false;busy=true;document.querySelectorAll('button').forEach(b=>b.disabled=true)
+ try{for(const k of keys)await generate(k);$('msg').textContent='Review the drafts before saving.'}
+ catch(e){console.error(e);$('msg').textContent='Generation failed. '+e.message}
+ finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false)}
+}
+try{
+ info=await api('/facts');$('facts').textContent=info.facts
+ const saved=await api('/personal')
+ llama=saved.provider==='Llama 3.2 (Ollama)'
+ $('engine').textContent=llama?'Llama 3.2 · Ollama':'Qwen 2.5 · 0.5B'
+ for(let [k,[c,r]] of Object.entries(tasks)){
+  const card=document.createElement('article'),title=document.createElement('h2'),t=document.createElement('textarea'),b=document.createElement('button')
+  title.textContent=c+' · '+r;t.rows=7;t.id=k;t.maxLength=3000;t.value=saved[k]||'';boxes[k]=t;t.oninput=()=>{$('checked').checked=false}
+  b.textContent='Generate draft';b.onclick=()=>run([k]);card.append(title,t,b);$('items').append(card)
+ }
+ $('all').disabled=false;$('all').onclick=()=>run(Object.keys(tasks).filter(k=>!boxes[k].value.trim()))
+ $('custom').onclick=()=>run(['custom'])
+ $('save').onclick=async()=>{if(!$('checked').checked){$('msg').textContent='Confirm the facts first.';return}try{await api('/save-drafts',Object.fromEntries(Object.entries(boxes).map(([k,t])=>[k,t.value])));$('msg').textContent='Saved locally.'}catch{$('msg').textContent='Unable to save.'}}
+ $('msg').textContent='Ready · Model loads on first use'
+}catch(e){$('msg').textContent=e.message}
+</script></html>
+
+
